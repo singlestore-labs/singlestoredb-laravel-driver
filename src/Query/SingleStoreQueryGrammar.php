@@ -100,6 +100,28 @@ class SingleStoreQueryGrammar extends MySqlGrammar
         return "JSON_ARRAY_CONTAINS_JSON($field, $value)";
     }
 
+    protected function compileJsonContainsKey($column)
+    {
+        [$field, $path] = $this->wrapJsonFieldAndPath($column);
+
+        // JSON_EXTRACT_JSON returns SQL NULL when the path is missing, but
+        // not for a JSON null, so a key holding null counts as present.
+        return "(JSON_EXTRACT_JSON($field$path) IS NOT NULL)";
+    }
+
+    protected function compileJsonLength($column, $operator, $value)
+    {
+        [$field, $path] = $this->wrapJsonFieldAndPath($column);
+
+        // JSON_LENGTH doesn't support paths, so we have
+        // to pass it through JSON_EXTRACT_JSON first.
+        if ($path) {
+            $field = "JSON_EXTRACT_JSON($field$path)";
+        }
+
+        return "JSON_LENGTH($field) $operator $value";
+    }
+
     protected function compileJsonUpdateColumn($key, $value)
     {
         if (is_bool($value)) {
